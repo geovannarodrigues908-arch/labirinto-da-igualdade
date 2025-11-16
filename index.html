@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Labirinto da Jornada</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #1a1a2e; /* Fundo escuro */
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px;
+        }
+
+        h1 {
+            color: #ffc107; /* Amarelo/Dourado */
+            margin-bottom: 10px;
+        }
+
+        #gameArea {
+            border: 5px solid #ffc107;
+            background-color: #0f0e1c; /* Fundo do labirinto */
+            box-shadow: 0 0 20px rgba(255, 193, 7, 0.5);
+            margin-bottom: 20px;
+        }
+
+        /* Controles Virtuais para Celular */
+        .controls {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 15px;
+            width: 300px;
+            max-width: 90%;
+        }
+
+        .controls .row {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .control-button {
+            background-color: #6c5ce7; /* Roxo */
+            color: white;
+            border: none;
+            padding: 15px;
+            margin: 5px;
+            font-size: 1.2em;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: background-color 0.2s;
+            width: 80px;
+            text-align: center;
+        }
+
+        .control-button:active {
+            background-color: #5d46e2;
+        }
+
+        /* Mensagem Final Estilizada */
+        #finalMessage {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.95);
+            color: white;
+            display: none; /* Começa escondido */
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 20px;
+            z-index: 1000;
+            animation: emerge 1s;
+        }
+
+        #finalMessage h2 {
+            font-size: 3em;
+            color: #00b894; /* Verde de esperança */
+            margin-bottom: 20px;
+        }
+
+        #finalMessage p {
+            font-size: 1.5em;
+            max-width: 700px;
+            line-height: 1.8;
+            border: 2px solid #00b894;
+            padding: 20px;
+            border-radius: 10px;
+        }
+
+        @keyframes emerge {
+            from { opacity: 0; transform: scale(0.8); }
+            to { opacity: 1; transform: scale(1); }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>A Jornada: Labirinto da Resistência</h1>
+
+    <canvas id="gameArea" width="500" height="500"></canvas>
+
+    <div class="controls">
+        <div class="row">
+            <button class="control-button" onmousedown="move('up')" onmouseup="stopMove('up')" ontouchstart="move('up')" ontouchend="stopMove('up')">⬆️</button>
+        </div>
+        <div class="row">
+            <button class="control-button" onmousedown="move('left')" onmouseup="stopMove('left')" ontouchstart="move('left')" ontouchend="stopMove('left')">⬅️</button>
+            <button class="control-button" onmousedown="move('down')" onmouseup="stopMove('down')" ontouchstart="move('down')" ontouchend="stopMove('down')">⬇️</button>
+            <button class="control-button" onmousedown="move('right')" onmouseup="stopMove('right')" ontouchstart="move('right')" ontouchend="stopMove('right')">➡️</button>
+        </div>
+    </div>
+
+    <div id="finalMessage">
+        <h2>Você Chegou ao Fim da Jornada.</h2>
+        <p>A jornada foi longa e cheia de obstáculos, mas a resistência é a prova de que a nossa força é maior do que qualquer preconceito. A luta por um futuro onde a cor da pele e a forma de amar sejam apenas detalhes da nossa beleza humana continua. O caminho para a igualdade é construído com cada passo de coragem e empatia. **Nunca pare de avançar.**</p>
+        <button class="control-button" onclick="window.location.reload()">RECOMEÇAR</button>
+    </div>
+
+    <audio id="background-music" loop autoplay>
+        Seu navegador não suporta o elemento de áudio.
+    </audio>
+
+    <script>
+        // JAVASCRIPT: LÓGICA DO LABIRINTO
+        
+        const canvas = document.getElementById('gameArea');
+        const ctx = canvas.getContext('2d');
+        const music = document.getElementById('background-music');
+
+        const TILE_SIZE = 50;
+        const PLAYER_SPEED = 2;
+        let isGameOver = false;
+
+        // --- 1. Definição do Labirinto (0=Parede, 1=Caminho, 2=Início, 3=Fim)
+        const MAZE = [
+            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+            [0, 2, 1, 1, 1, 0, 1, 1, 1, 0],
+            [0, 0, 0, 0, 1, 0, 1, 0, 1, 0],
+            [0, 1, 1, 0, 1, 1, 1, 0, 1, 0],
+            [0, 1, 0, 0, 0, 0, 0, 0, 1, 0],
+            [0, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+            [0, 0, 0, 0, 0, 1, 0, 0, 0, 0],
+            [0, 1, 1, 1, 1, 1, 1, 1, 1, 0],
+            [0, 1, 0, 0, 0, 0, 0, 0, 1, 3],
+            [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        ];
+
+        // --- 2. Elementos do Jogo
+        let player = { x: 0, y: 0, size: 20, color: '#00b894', dx: 0, dy: 0 }; // Personagem
+        
+        const OBSTACLES = [ // Frases de preconceito flutuantes
+            { x: 200, y: 125, text: "PIADA SEM GRAÇA", size: 10, speed: 0.8 },
+            { x: 350, y: 275, text: "VAGA RECUSADA", size: 12, speed: 1.0 },
+            { x: 150, y: 425, text: "OLHA O JEITO DELE", size: 11, speed: 0.9 },
+        ];
+        
+        // Encontra o ponto de partida (Tile 2)
+        function findStart() {
+            for (let y = 0; y < MAZE.length; y++) {
+                for (let x = 0; x < MAZE[y].length; x++) {
+                    if (MAZE[y][x] === 2) {
+                        player.x = x * TILE_SIZE + TILE_SIZE / 2;
+                        player.y = y * TILE_SIZE + TILE_SIZE / 2;
+                        return;
+                    }
+                }
+            }
+        }
+        findStart();
+
+        // --- 3. Funções de Desenho
+
+        function drawMaze() {
+            for (let y = 0; y < MAZE.length; y++) {
+                for (let x = 0; x < MAZE[y].length; x++) {
+                    const tile = MAZE[y][x];
+                    
+                    if (tile === 0) { // Parede
+                        ctx.fillStyle = '#3c3c5c';
+                    } else if (tile === 3) { // Fim (Objetivo)
+                        ctx.fillStyle = '#ffc107'; // Dourado
+                    } else { // Caminho (1 e 2)
+                        ctx.fillStyle = '#0f0e1c';
+                    }
+                    
+                    ctx.fillRect(x * TILE_SIZE, y * TILE_SIZE, TILE_SIZE, TILE_SIZE);
+                    
+                    if (tile === 3) {
+                        ctx.font = 'bold 16px Arial';
+                        ctx.fillStyle = 'black';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('FIM', x * TILE_SIZE + TILE_SIZE / 2, y * TILE_SIZE + TILE_SIZE / 2 + 5);
+                    }
+                }
+            }
+        }
+
+        function drawPlayer() {
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.size / 2, 0, Math.PI * 2);
+            ctx.fillStyle = player.color;
+            ctx.fill();
+            ctx.closePath();
+        }
+
+        function drawObstacles() {
+            ctx.font = 'bold 14px Arial';
+            ctx.fillStyle = '#ff4757'; // Vermelho do erro
+            ctx.textAlign = 'center';
+
+            OBSTACLES.forEach(obs => {
+                ctx.fillText(obs.text, obs.x, obs.y);
+            });
+        }
+
+        // --- 4. Funções de Atualização (Movimento e Lógica)
+        
+        function checkCollision(nextX, nextY) {
+            const tileX = Math.floor(nextX / TILE_SIZE);
+            const tileY = Math.floor(nextY / TILE_SIZE);
+
+            if (tileX < 0 || tileY < 0 || tileX >= 10 || tileY >= 10) return true; // Fora dos limites
+
+            // Verifica colisão com Parede (0)
+            return MAZE[tileY][tileX] === 0;
+        }
+
+        function updatePlayer() {
+            let nextX = player.x + player.dx;
+            let nextY = player.y + player.dy;
+
+            // Tentativa de movimento em X
+            if (!checkCollision(nextX + (player.dx > 0 ? player.size / 2 : -player.size / 2), player.y)) {
+                player.x = nextX;
+            }
+            // Tentativa de movimento em Y
+            if (!checkCollision(player.x, nextY + (player.dy > 0 ? player.size / 2 : -player.size / 2))) {
+                player.y = nextY;
+            }
+            
+            // Verifica o fim
+            const currentTileX = Math.floor(player.x / TILE_SIZE);
+            const currentTileY = Math.floor(player.y / TILE_SIZE);
+            if (MAZE[currentTileY][currentTileX] === 3 && !isGameOver) {
+                isGameOver = true;
+                showFinalMessage();
+            }
+        }
+        
+        function updateObstacles() {
+             OBSTACLES.forEach(obs => {
+                // Movimento básico de vaivém (simples)
+                obs.x += obs.speed;
+                if (obs.x > canvas.width || obs.x < 0) {
+                    obs.speed *= -1;
+                }
+
+                // Verifica colisão com o jogador
+                const distSq = (player.x - obs.x) ** 2 + (player.y - obs.y) ** 2;
+                const minDistanceSq = (player.size / 2 + obs.size) ** 2; // Colisão simples
+                
+                if (distSq < minDistanceSq) {
+                    // Colisão: Retrocesso para simular o "prejuízo" da barreira
+                    player.x -= player.dx * 30; // 30 pixels de retrocesso no eixo X
+                    player.y -= player.dy * 30; // 30 pixels de retrocesso no eixo Y
+                    
+                    // Garante que não volte para dentro de uma parede
+                    if (checkCollision(player.x, player.y)) {
+                        findStart(); // Se colidir de novo, volta para o início.
+                    }
+                }
+            });
+        }
+
+        // --- 5. Loop Principal do Jogo
+
+        function gameLoop() {
+            if (isGameOver) return;
+            
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            drawMaze();
+            updatePlayer();
+            updateObstacles();
+            drawObstacles();
+            drawPlayer();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        // --- 6. Eventos de Controle
+
+        const activeKeys = {};
+        
+        function handleKeyDown(e) {
+            activeKeys[e.key] = true;
+            updateMovement();
+        }
+
+        function handleKeyUp(e) {
+            activeKeys[e.key] = false;
+            updateMovement();
+        }
+
+        function updateMovement() {
+            player.dx = 0;
+            player.dy = 0;
+            
+            if (activeKeys['ArrowUp'] || activeKeys['w']) player.dy = -PLAYER_SPEED;
+            if (activeKeys['ArrowDown'] || activeKeys['s']) player.dy = PLAYER_SPEED;
+            if (activeKeys['ArrowLeft'] || activeKeys['a']) player.dx = -PLAYER_SPEED;
+            if (activeKeys['ArrowRight'] || activeKeys['d']) player.dx = PLAYER_SPEED;
+        }
+        
+        // Funções para Controles Virtuais (Mobile)
+        function move(direction) {
+            if (direction === 'up') activeKeys['ArrowUp'] = true;
+            if (direction === 'down') activeKeys['ArrowDown'] = true;
+            if (direction === 'left') activeKeys['ArrowLeft'] = true;
+            if (direction === 'right') activeKeys['ArrowRight'] = true;
+            updateMovement();
+        }
+
+        function stopMove(direction) {
+            if (direction === 'up') activeKeys['ArrowUp'] = false;
+            if (direction === 'down') activeKeys['ArrowDown'] = false;
+            if (direction === 'left') activeKeys['ArrowLeft'] = false;
+            if (direction === 'right') activeKeys['ArrowRight'] = false;
+            updateMovement();
+        }
+        
+
+        // --- 7. Inicialização e Mensagem Final
+
+        function showFinalMessage() {
+            document.getElementById('finalMessage').style.display = 'flex';
+            music.pause();
+        }
+        
+        document.addEventListener('keydown', handleKeyDown);
+        document.addEventListener('keyup', handleKeyUp);
+        
+        // Inicia a música e o jogo
+        music.volume = 0.2;
+        music.play().catch(e => console.log("Música bloqueada."));
+        gameLoop();
+    </script>
+
+</body>
+</html>
